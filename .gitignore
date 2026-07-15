@@ -1,0 +1,36 @@
+# ── Secrets — NEVER commit these ─────────────────────────────────────────────
+.env
+
+# ── Python ────────────────────────────────────────────────────────────────────
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+*.log
+
+# ── Node / Electron ───────────────────────────────────────────────────────────
+node_modules/
+dist/
+dist-electron/
+.npmrc
+
+# ── Vite build output ─────────────────────────────────────────────────────────
+dist/
+
+# ── OS / editor ───────────────────────────────────────────────────────────────
+.DS_Store
+.vscode/
+*.swp
+*.swo
+Thumbs.db
+
+# ── Misc project artifacts ────────────────────────────────────────────────────
+luna.log
+luna.pid
+vosk_models/
+Copied:/
+echo/
