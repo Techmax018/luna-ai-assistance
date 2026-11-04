@@ -1,35 +1,27 @@
 import os
-from dotenv import load_dotenv
 from pathlib import Path
-load_dotenv(Path('/home/maxsdevs/Documents/LunaInterface/.env'))
-from google import genai
-from google.genai import types
-import asyncio
 
-c = genai.Client(api_key=os.getenv('GEMINI_API_KEY',''))
+import httpx
+from dotenv import load_dotenv
 
-async def test():
-    # Live models only support AUDIO output
-    config = types.LiveConnectConfig(
-        response_modalities=["AUDIO"],
-        output_audio_transcription=types.AudioTranscriptionConfig(),
-        input_audio_transcription=types.AudioTranscriptionConfig(),
-    )
-    async with c.aio.live.connect(
-        model="models/gemini-3.1-flash-live-preview",
-        config=config
-    ) as session:
-        print("CONNECTED OK - AUDIO mode")
-        await session.send_realtime_input(text="Say hello")
-        async for resp in session.receive():
-            if resp.server_content:
-                sc = resp.server_content
-                if sc.output_transcription:
-                    print("Transcript:", sc.output_transcription.text)
-                if sc.turn_complete:
-                    print("Turn complete")
-                    break
-            if resp.tool_call:
-                print("Tool call:", resp.tool_call)
+load_dotenv(Path(__file__).parent / ".env")
 
-asyncio.run(test())
+api_key = os.getenv("OPENROUTER_API_KEY", "")
+if not api_key or api_key == "your-openrouter-api-key-here":
+    raise SystemExit("Set OPENROUTER_API_KEY in .env before listing models.")
+
+response = httpx.get(
+    "https://openrouter.ai/api/v1/models",
+    headers={
+        "Authorization": f"Bearer {api_key}",
+        "HTTP-Referer": "http://localhost",
+        "X-Title": "Ubuntu Desktop Assistant",
+    },
+    timeout=30,
+)
+response.raise_for_status()
+
+for model in response.json().get("data", []):
+    model_id = model.get("id")
+    if model_id:
+        print(model_id)

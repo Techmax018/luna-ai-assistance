@@ -25,7 +25,9 @@ const isDev = !app.isPackaged;
 // ── Paths ─────────────────────────────────────────────────────────────────────
 const RES_DIR    = app.isPackaged ? process.resourcesPath : path.join(__dirname, '..');
 const BACKEND_PY = path.join(RES_DIR, 'luna_backend.py');
-const ENV_FILE   = path.join(RES_DIR, '.env');
+const ENV_FILE   = app.isPackaged
+  ? path.join(app.getPath('home'), '.luna', '.env')
+  : path.join(RES_DIR, '.env');
 const ICON_PATH  = path.join(__dirname, '..', 'public', 'luna-logo.png');
 const LOG_FILE   = path.join(app.getPath('userData'), 'luna-backend.log');
 

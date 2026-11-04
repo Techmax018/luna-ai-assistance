@@ -35,7 +35,7 @@
       "icon": "public/luna-logo.png",
       "category": "Utility",
       "synopsis": "AI Voice Desktop Assistant",
-      "description": "AI-powered voice desktop assistant powered by Gemini Live"
+      "description": "AI desktop assistant powered by OpenRouter with local speech"
     },
     "extraResources": [
       {
@@ -43,8 +43,8 @@
         "to": "luna_backend.py"
       },
       {
-        "from": ".env",
-        "to": ".env"
+        "from": ".env.example",
+        "to": ".env.example"
       }
     ]
   },

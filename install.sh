@@ -10,7 +10,7 @@
 # ║    4.  Creates Python venv & installs Python deps                           ║
 # ║    5.  Installs Node / Electron deps & builds the React frontend (Vite)     ║
 # ║    6.  Packages the app with electron-builder → AppImage/unpacked           ║
-# ║    7.  Prompts for Gemini API key → writes .env                             ║
+# ║    7.  Prompts for OpenRouter API key → writes .env                         ║
 # ║    8.  Creates systemd user service for the Python backend                  ║
 # ║    9.  Creates ~/.local/share/applications/luna.desktop (app menu)          ║
 # ║    10. Creates ~/Desktop/luna.desktop shortcut                              ║
@@ -111,17 +111,19 @@ ok "npm $(npm --version)"
 case "$PKG_MGR" in
     apt)
         for pkg in portaudio19-dev espeak-ng tesseract-ocr python3-venv python3-dev \
-                   libgtk-3-0 libnotify4 libnss3 libxss1 libxtst6 xdg-utils \
+                   brightnessctl alsa-utils pulseaudio-utils libgtk-3-0 libnotify4 libnss3 \
+                   libxss1 libxtst6 xdg-utils curl \
                    libatspi2.0-0 libuuid1 libsecret-1-0; do
             dpkg -l "$pkg" 2>/dev/null | grep -q "^ii" || install_pkg "$pkg"
         done ;;
     pacman)
-        for pkg in portaudio espeak-ng tesseract gtk3 nss libxss libxtst xdg-utils libsecret; do
+        for pkg in portaudio espeak-ng tesseract brightnessctl alsa-utils libpulse gtk3 nss \
+                   libxss libxtst xdg-utils curl libsecret; do
             pacman -Q "$pkg" &>/dev/null || install_pkg "$pkg"
         done ;;
     dnf)
-        for pkg in portaudio-devel espeak-ng tesseract gtk3 nss libXScrnSaver \
-                   libXtst xdg-utils libsecret; do
+        for pkg in portaudio-devel espeak-ng tesseract brightnessctl alsa-utils \
+                   pulseaudio-utils gtk3 nss libXScrnSaver libXtst xdg-utils curl libsecret; do
             rpm -q "$pkg" &>/dev/null || install_pkg "$pkg"
         done ;;
 esac
@@ -178,17 +180,48 @@ info "Upgrading pip…"
 
 info "Installing Python dependencies…"
 "$VENV_PIP" install \
-    "google-genai>=2.11.0" \
+    "httpx>=0.27.0" \
     "python-dotenv>=1.0.0" \
     "fastapi>=0.100.0" \
     "uvicorn[standard]>=0.23.0" \
     "websockets>=11.0" \
     "pyaudio>=0.2.14" \
+    "vosk>=0.3.45" \
+    "python-docx>=1.1.0" \
     "pytesseract>=0.3.10" \
     "Pillow>=10.0.0" \
     "pyautogui>=0.9.54" \
     --quiet
 ok "Python dependencies installed"
+
+VOSK_MODEL_DIR="$INSTALL_DIR/vosk-model"
+if [ ! -f "$VOSK_MODEL_DIR/am/final.mdl" ]; then
+    step "Installing local speech model"
+    MODEL_ARCHIVE="$INSTALL_DIR/vosk-model-small-en-us-0.15.zip"
+    info "Downloading the Vosk small English speech model…"
+    curl --fail --location --retry 2 \
+        "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip" \
+        --output "$MODEL_ARCHIVE"
+    "$VENV_PYTHON" - "$MODEL_ARCHIVE" "$INSTALL_DIR" <<'PYEOF'
+from pathlib import Path
+import sys
+import zipfile
+
+archive_path = Path(sys.argv[1])
+destination = Path(sys.argv[2]).resolve()
+with zipfile.ZipFile(archive_path) as archive:
+    for member in archive.infolist():
+        target = (destination / member.filename).resolve()
+        if not target.is_relative_to(destination):
+            raise ValueError(f"Unsafe path in speech model archive: {member.filename}")
+    archive.extractall(destination)
+PYEOF
+    mv "$INSTALL_DIR/vosk-model-small-en-us-0.15" "$VOSK_MODEL_DIR"
+    rm -f "$MODEL_ARCHIVE"
+    ok "Local speech model installed → $VOSK_MODEL_DIR"
+else
+    ok "Local speech model already installed"
+fi
 
 # ─────────────────────────────────────────────────────────────────────────────
 # STEP 5 — NODE DEPS + VITE BUILD
@@ -270,39 +303,48 @@ ok "Electron binary installed → $LAUNCH_CMD"
 # ─────────────────────────────────────────────────────────────────────────────
 # STEP 7 — API KEY SETUP
 # ─────────────────────────────────────────────────────────────────────────────
-step "Step 7 — Gemini API key"
+step "Step 7 — OpenRouter API key"
 
 EXISTING_KEY=""
 EXISTING_MODEL=""
-if [ -f "$SCRIPT_DIR/.env" ]; then
-    EXISTING_KEY=$(grep -E '^GEMINI_API_KEY=' "$SCRIPT_DIR/.env" \
+if [ -f "$ENV_FILE" ]; then
+    EXISTING_KEY=$(grep -E '^OPENROUTER_API_KEY=' "$ENV_FILE" \
         | cut -d= -f2- | tr -d '"' | tr -d "'" | xargs 2>/dev/null || true)
-    EXISTING_MODEL=$(grep -E '^GEMINI_MODEL=' "$SCRIPT_DIR/.env" \
+    EXISTING_MODEL=$(grep -E '^OPENROUTER_MODEL=' "$ENV_FILE" \
         | cut -d= -f2- | tr -d '"' | tr -d "'" | xargs 2>/dev/null || true)
 fi
-DEFAULT_MODEL="${EXISTING_MODEL:-models/gemini-2.0-flash-live-001}"
+if [ -z "$EXISTING_KEY" ] && [ -f "$SCRIPT_DIR/.env" ]; then
+    EXISTING_KEY=$(grep -E '^OPENROUTER_API_KEY=' "$SCRIPT_DIR/.env" \
+        | cut -d= -f2- | tr -d '"' | tr -d "'" | xargs 2>/dev/null || true)
+    EXISTING_MODEL=$(grep -E '^OPENROUTER_MODEL=' "$SCRIPT_DIR/.env" \
+        | cut -d= -f2- | tr -d '"' | tr -d "'" | xargs 2>/dev/null || true)
+fi
+DEFAULT_MODEL="${EXISTING_MODEL:-openrouter/free}"
 
 if [ "${#EXISTING_KEY}" -gt 20 ]; then
-    info "Valid API key found in project .env — reusing."
-    GEMINI_KEY="$EXISTING_KEY"
+    info "OpenRouter API key found — reusing."
+    OPENROUTER_KEY="$EXISTING_KEY"
     ok "API key loaded"
 else
     echo ""
-    echo -e "  ${BOLD}Get your free Gemini API key at:${RESET}"
-    echo -e "  ${CYAN}  https://aistudio.google.com/apikey${RESET}"
+    echo -e "  ${BOLD}Create an OpenRouter API key at:${RESET}"
+    echo -e "  ${CYAN}  https://openrouter.ai/keys${RESET}"
     echo ""
-    read -rp "  Paste your Gemini API key: " GEMINI_KEY
-    if [ "${#GEMINI_KEY}" -lt 10 ]; then
+    read -rsp "  Paste your OpenRouter API key: " OPENROUTER_KEY
+    echo ""
+    if [ "${#OPENROUTER_KEY}" -lt 10 ]; then
         warn "No valid key entered. Edit $ENV_FILE later."
-        GEMINI_KEY="your-gemini-api-key-here"
+        OPENROUTER_KEY="your-openrouter-api-key-here"
     fi
 fi
 
 cat > "$ENV_FILE" << ENVEOF
 # ── LUNA Environment Config ───────────────────────────────────────────────────
-GEMINI_API_KEY=${GEMINI_KEY}
-GEMINI_MODEL=${DEFAULT_MODEL}
+OPENROUTER_API_KEY=${OPENROUTER_KEY}
+OPENROUTER_MODEL=${DEFAULT_MODEL}
+VOSK_MODEL_PATH=${VOSK_MODEL_DIR}
 ENVEOF
+chmod 600 "$ENV_FILE"
 ok "API key saved → $ENV_FILE"
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -354,12 +396,12 @@ Version=1.0
 Type=Application
 Name=LUNA AI Assistant
 GenericName=AI Voice Assistant
-Comment=AI-powered voice desktop assistant powered by Gemini Live
+Comment=AI desktop assistant powered by OpenRouter with local speech
 Icon=${ICON_DEST}
 Exec=${EXEC_CMD} --no-sandbox --disable-gpu-vsync --disable-features=VaapiVideoDecoder
 Terminal=false
 Categories=Utility;Accessibility;
-Keywords=AI;assistant;voice;luna;gemini;
+Keywords=AI;assistant;voice;luna;openrouter;
 StartupNotify=true
 DESKEOF
     chmod +x "$DEST"

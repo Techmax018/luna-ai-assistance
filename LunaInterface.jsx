@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
   Globe, Search, Camera, Eye, Volume2, VolumeX, Clock, Activity,
-  Terminal, Cpu, Minus, X, ChevronRight, Wifi, MemoryStick,
+  Terminal, Cpu, Minus, X, ChevronRight, Wifi, MemoryStick, FolderOpen, Sun,
   Power, Zap, Sparkles,
 } from "lucide-react";
 
@@ -23,6 +23,8 @@ const QUICK_TASKS = [
   { icon: Eye,      label: "Read Screen",   cmd: "Read what is on my screen"      },
   { icon: Volume2,  label: "Volume Up",     cmd: "Turn up the volume"             },
   { icon: VolumeX,  label: "Mute",          cmd: "Mute the volume", mute: true    },
+  { icon: FolderOpen, label: "Documents",   cmd: "Open my Documents folder"      },
+  { icon: Sun,      label: "Brightness Up", cmd: "Increase screen brightness"    },
   { icon: Clock,    label: "Date & Time",   cmd: "What is the date and time?"     },
   { icon: Activity, label: "Sys Status",    cmd: "Give me a system status report" },
 ];
@@ -414,7 +416,7 @@ function TaskPanel({ onClose, onSend, status }) {
           </div>
           <div>
             <p className="font-mono text-xs font-bold tracking-widest uppercase text-cyan-100">Task Input</p>
-            <p className="font-mono text-[9px] tracking-wider" style={{ color: "rgba(6,182,212,0.45)" }}>Voice output only</p>
+            <p className="font-mono text-[9px] tracking-wider" style={{ color: "rgba(6,182,212,0.45)" }}>Say “Luna” or “Hi Luna”</p>
           </div>
         </div>
         <button onClick={onClose}
@@ -459,7 +461,7 @@ function TaskPanel({ onClose, onSend, status }) {
           <textarea ref={inputRef} value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => { if (e.key==="Enter"&&!e.shiftKey){e.preventDefault();submit(input);} }}
-            placeholder={"Type a task for Luna…\nLuna will respond with voice"}
+            placeholder={"Say “Luna” or type a task…\nLuna responds with voice"}
             rows={3}
             className="w-full bg-transparent p-3 font-mono text-xs resize-none outline-none leading-relaxed"
             style={{ color: "#e0f7ff" }}
@@ -637,7 +639,7 @@ export default function LunaInterface() {
 
         {/* Right controls */}
         <div className="flex items-center gap-2 shrink-0" style={{ WebkitAppRegion:"no-drag" }}>
-          {[{l:"Online",c:"#22c55e",g:"34,197,94"},{l:"Gemini Live",c:"#a855f7",g:"168,85,247"}].map(b=>(
+          {[{l:"Online",c:"#22c55e",g:"34,197,94"},{l:"OpenRouter",c:"#a855f7",g:"168,85,247"}].map(b=>(
             <div key={b.l} className="flex items-center gap-1.5 px-2 py-0.5 rounded-full border font-mono text-[9px] tracking-widest uppercase"
               style={{ borderColor:`rgba(${b.g},0.38)`, background:`rgba(${b.g},0.06)`, color:b.c }}>
               <span className="w-1.5 h-1.5 rounded-full" style={{ background:b.c, animation:"pulse 1.5s ease-in-out infinite alternate" }}/>
@@ -731,7 +733,7 @@ export default function LunaInterface() {
 
           <p className="mt-5 font-mono text-[9px] tracking-widest uppercase text-center"
             style={{ color:"rgba(71,85,105,0.7)" }}>
-            Voice controlled · Gemini Live API
+            OpenRouter AI · Local speech
           </p>
         </div>
 
